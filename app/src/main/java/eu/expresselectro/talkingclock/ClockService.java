@@ -89,7 +89,7 @@ public class ClockService extends Service implements SharedPreferences.OnSharedP
         int volume = prefs.getInt("volume", 100);
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE);
-        Notification.Builder builder = new Notification.Builder(this, CHANNEL).setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+        Notification.Builder builder = new Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_clock_speaking)
             .setContentTitle("Talking Clock działa w tle")
             .setContentText("Co " + prefs.getInt("interval", 10) + " min · Głośność mowy " + volume + "%")
             .setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false)
