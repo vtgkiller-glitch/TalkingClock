@@ -18,6 +18,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
+@androidx.test.filters.SdkSuppress(minSdkVersion=29)
 @RunWith(AndroidJUnit4.class)
 public class ClockTest {
     private static void waitFor(String what, BooleanSupplier condition) {
@@ -46,6 +47,36 @@ public class ClockTest {
     private static void click(ActivityScenario<MainActivity> scene,String text) {
         scene.onActivity(a->{TextView v=find(a.getWindow().getDecorView(),text); assertNotNull(text,v); assertTrue(text,v.isEnabled()); v.performClick();});
     }
+    private static ListView listIn(View v) {
+        if (v instanceof ListView) return (ListView)v;
+        if (v instanceof ViewGroup) {
+            ViewGroup group=(ViewGroup)v;
+            for (int i=0;i<group.getChildCount();i++) {
+                ListView list=listIn(group.getChildAt(i));
+                if (list!=null) return list;
+            }
+        }
+        return null;
+    }
+    private static void choose(ActivityScenario<MainActivity> scene,String value) {
+        waitFor("Dialog option "+value,()->{
+            boolean[] chosen={false};
+            scene.onActivity(activity->{
+                for (View root : android.view.inspector.WindowInspector.getGlobalWindowViews()) {
+                    ListView list=listIn(root);
+                    if (list==null || !list.isShown()) continue;
+                    ListAdapter options=list.getAdapter();
+                    for (int i=0;i<options.getCount();i++) {
+                        if (options.getItem(i).toString().contains(value)) {
+                            chosen[0]=list.performItemClick(options.getView(i,null,list),i,options.getItemId(i));
+                            return;
+                        }
+                    }
+                }
+            });
+            return chosen[0];
+        });
+    }
     private static Notification notice(Context c) {
         for (StatusBarNotification s:c.getSystemService(NotificationManager.class).getActiveNotifications())
             if (s.getId()==ClockService.NOTICE) return s.getNotification();
@@ -70,13 +101,12 @@ public class ClockTest {
         else c.registerReceiver(receiver,new IntentFilter(SampleEngine.SPOKEN));
         try (ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)) {
             click(scene,"Wybierz silnik");
-            androidx.test.espresso.Espresso.onData(org.hamcrest.Matchers.equalTo("Testowy syntezator"))
-                .perform(androidx.test.espresso.action.ViewActions.click());
+            choose(scene,"Testowy syntezator");
             waitFor("Engine selected",()->engine.equals(p.getString("engine","")));
             waitFor("Available default Polish voice",()->present(scene,"Test-A"));
             assertTrue(present(scene,"Zegar zatrzymany"));
             click(scene,"Wybierz głos");
-            androidx.test.espresso.Espresso.onData(org.hamcrest.Matchers.containsString("Test-B")).perform(androidx.test.espresso.action.ViewActions.click());
+            choose(scene,"Test-B");
             waitFor("Saved explicit voice",()->"Test-B".equals(p.getString("voice:"+engine,"")));
             click(scene,"Odsłuchaj godzinę");
             Intent preview=spoken.poll(30,TimeUnit.SECONDS);assertNotNull("preview",preview);
