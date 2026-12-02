@@ -9,6 +9,7 @@ import java.util.Set;
 
 public class ClockService extends Service implements SharedPreferences.OnSharedPreferenceChangeListener {
     static final String START = "clock.start", STOP = "clock.stop", LOWER = "clock.lower", RAISE = "clock.raise";
+    static final String REFRESH = "clock.refresh";
     static final String CHANNEL = "clock";
     static final int NOTICE = 1;
     private static final Set<Runnable> observers = new HashSet<>();
@@ -69,6 +70,8 @@ public class ClockService extends Service implements SharedPreferences.OnSharedP
         } else if (STOP.equals(action) || !running) {
             finishClock();
             stopSelfResult(startId);
+        } else if (REFRESH.equals(action)) {
+            getSystemService(NotificationManager.class).notify(NOTICE, notification());
         } else if (LOWER.equals(action) || RAISE.equals(action)) {
             int volume = prefs.getInt("volume", 100);
             prefs.edit().putInt("volume", Math.max(0, Math.min(100, volume + (RAISE.equals(action) ? 10 : -10)))).apply();

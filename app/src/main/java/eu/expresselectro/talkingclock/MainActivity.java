@@ -239,10 +239,15 @@ public class MainActivity extends Activity implements SharedPreferences.OnShared
         speech = new SpeechOutput(this, prefs, this::showVoice);
         speech.open(); showVoice(); showStatus(); showLevels(); tick.run();
     }
-    @Override protected void onResume() { super.onResume(); showStatus(); }
+    private void refreshNotification() {
+        showStatus();
+        if (ClockService.running() && getSystemService(NotificationManager.class).areNotificationsEnabled())
+            startService(new Intent(this, ClockService.class).setAction(ClockService.REFRESH));
+    }
+    @Override protected void onResume() { super.onResume(); refreshNotification(); }
     @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results) {
         super.onRequestPermissionsResult(code,permissions,results);
-        showStatus();
+        refreshNotification();
     }
     @Override public void onSharedPreferenceChanged(SharedPreferences p,String key) {
         if (key == null) return;

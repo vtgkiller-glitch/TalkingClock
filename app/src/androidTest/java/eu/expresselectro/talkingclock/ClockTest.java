@@ -70,14 +70,13 @@ public class ClockTest {
         else c.registerReceiver(receiver,new IntentFilter(SampleEngine.SPOKEN));
         try (ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)) {
             click(scene,"Wybierz silnik");
-            androidx.test.espresso.Espresso.onView(androidx.test.espresso.matcher.ViewMatchers.withText("Testowy syntezator"))
+            androidx.test.espresso.Espresso.onData(org.hamcrest.Matchers.equalTo("Testowy syntezator"))
                 .perform(androidx.test.espresso.action.ViewActions.click());
             waitFor("Engine selected",()->engine.equals(p.getString("engine","")));
             waitFor("Available default Polish voice",()->present(scene,"Test-A"));
             assertTrue(present(scene,"Zegar zatrzymany"));
             click(scene,"Wybierz głos");
-            androidx.test.espresso.Espresso.onView(androidx.test.espresso.matcher.ViewMatchers.withText(
-                org.hamcrest.Matchers.containsString("Test-B"))).perform(androidx.test.espresso.action.ViewActions.click());
+            androidx.test.espresso.Espresso.onData(org.hamcrest.Matchers.containsString("Test-B")).perform(androidx.test.espresso.action.ViewActions.click());
             waitFor("Saved explicit voice",()->"Test-B".equals(p.getString("voice:"+engine,"")));
             click(scene,"Odsłuchaj godzinę");
             Intent preview=spoken.poll(30,TimeUnit.SECONDS);assertNotNull("preview",preview);
