@@ -2,6 +2,8 @@ package eu.expresselectro.talkingclock;
 
 import android.app.*;
 import android.content.*;
+import android.graphics.drawable.AdaptiveIconDrawable;
+import android.graphics.drawable.Drawable;
 import android.os.*;
 import android.service.notification.StatusBarNotification;
 import android.view.*;
@@ -90,6 +92,12 @@ public class ClockTest {
 
     @Test public void speechStatusAndNotificationControls() throws Exception {
         Context c=ApplicationProvider.getApplicationContext();
+        Drawable launcherIcon = c.getDrawable(c.getApplicationInfo().icon);
+        assertTrue("Adaptive launcher icon", launcherIcon instanceof AdaptiveIconDrawable);
+        AdaptiveIconDrawable icon = (AdaptiveIconDrawable) launcherIcon;
+        assertNotNull(icon.getForeground());
+        assertNotNull(icon.getBackground());
+        if (Build.VERSION.SDK_INT >= 33) assertNotNull(icon.getMonochrome());
         SharedPreferences p=c.getSharedPreferences("clock",0);
         String engine=InstrumentationRegistry.getInstrumentation().getContext().getPackageName();
         p.edit().clear().putInt("interval",1).putInt("volume",95).commit();
@@ -119,6 +127,7 @@ public class ClockTest {
             Intent announced=spoken.poll(30,TimeUnit.SECONDS);assertNotNull("background clock",announced);
             assertEquals("Test-B",announced.getStringExtra("voice"));
             waitFor("Ongoing notification",()->notice(c)!=null && notice(c).actions.length==3);
+            assertEquals(R.drawable.ic_clock_speaking, notice(c).getSmallIcon().getResId());
             action(c,"Głośniej");waitFor("Volume capped at 100",()->p.getInt("volume",-1)==100);
             action(c,"Ciszej");waitFor("Volume reflected on screen",()->present(scene,"Głośność odczytu · 90%"));
             waitFor("Volume reflected in notification",()->notice(c).extras.getCharSequence(Notification.EXTRA_TEXT).toString().contains("90%"));
