@@ -1,0 +1,107 @@
+package eu.expresselectro.talkingclock;
+
+import android.app.*;
+import android.content.*;
+import android.os.*;
+import android.service.notification.StatusBarNotification;
+import android.view.*;
+import android.widget.*;
+import androidx.lifecycle.Lifecycle;
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.core.app.ApplicationProvider;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import static org.junit.Assert.*;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
+
+@RunWith(AndroidJUnit4.class)
+public class ClockTest {
+    private static void waitFor(String what, BooleanSupplier condition) {
+        long end = SystemClock.elapsedRealtime()+45000;
+        while (!condition.getAsBoolean()) {
+            if (SystemClock.elapsedRealtime()>end) fail(what);
+            SystemClock.sleep(120);
+        }
+    }
+    private static TextView find(View v,String text) {
+        if (v instanceof TextView && ((TextView)v).getText().toString().contains(text)) return (TextView)v;
+        if (v instanceof ViewGroup) {
+            ViewGroup group=(ViewGroup)v;
+            for (int i=0;i<group.getChildCount();i++) {
+                TextView child=find(group.getChildAt(i),text);
+                if (child!=null) return child;
+            }
+        }
+        return null;
+    }
+    private static boolean present(ActivityScenario<MainActivity> scene,String text) {
+        boolean[] found={false};
+        scene.onActivity(a->found[0]=find(a.getWindow().getDecorView(),text)!=null);
+        return found[0];
+    }
+    private static void click(ActivityScenario<MainActivity> scene,String text) {
+        scene.onActivity(a->{TextView v=find(a.getWindow().getDecorView(),text); assertNotNull(text,v); assertTrue(text,v.isEnabled()); v.performClick();});
+    }
+    private static Notification notice(Context c) {
+        for (StatusBarNotification s:c.getSystemService(NotificationManager.class).getActiveNotifications())
+            if (s.getId()==ClockService.NOTICE) return s.getNotification();
+        return null;
+    }
+    private static void action(Context c,String title) throws Exception {
+        Notification n=notice(c);assertNotNull(n);
+        for (Notification.Action a:n.actions) if (a.title.toString().startsWith(title)) { a.actionIntent.send(); return; }
+        fail(title);
+    }
+
+    @Test public void speechStatusAndNotificationControls() throws Exception {
+        Context c=ApplicationProvider.getApplicationContext();
+        SharedPreferences p=c.getSharedPreferences("clock",0);
+        String engine=InstrumentationRegistry.getInstrumentation().getContext().getPackageName();
+        p.edit().clear().putInt("interval",1).putInt("volume",95).commit();
+        LinkedBlockingQueue<Intent> spoken=new LinkedBlockingQueue<>();
+        BroadcastReceiver receiver=new BroadcastReceiver() {
+            @Override public void onReceive(Context ctx,Intent i) { spoken.add(i); }
+        };
+        if (Build.VERSION.SDK_INT>=33) c.registerReceiver(receiver,new IntentFilter(SampleEngine.SPOKEN),Context.RECEIVER_EXPORTED);
+        else c.registerReceiver(receiver,new IntentFilter(SampleEngine.SPOKEN));
+        try (ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)) {
+            click(scene,"Wybierz silnik");
+            androidx.test.espresso.Espresso.onView(androidx.test.espresso.matcher.ViewMatchers.withText("Testowy syntezator"))
+                .perform(androidx.test.espresso.action.ViewActions.click());
+            waitFor("Engine selected",()->engine.equals(p.getString("engine","")));
+            waitFor("Available default Polish voice",()->present(scene,"Test-A"));
+            assertTrue(present(scene,"Zegar zatrzymany"));
+            click(scene,"Wybierz głos");
+            androidx.test.espresso.Espresso.onView(androidx.test.espresso.matcher.ViewMatchers.withText(
+                org.hamcrest.Matchers.containsString("Test-B"))).perform(androidx.test.espresso.action.ViewActions.click());
+            waitFor("Saved explicit voice",()->"Test-B".equals(p.getString("voice:"+engine,"")));
+            click(scene,"Odsłuchaj godzinę");
+            Intent preview=spoken.poll(30,TimeUnit.SECONDS);assertNotNull("preview",preview);
+            assertEquals("Test-B",preview.getStringExtra("voice"));
+            assertTrue(preview.getStringExtra("text").startsWith("Jest godzina "));
+            assertNull(notice(c));
+
+            click(scene,"Uruchom");
+            waitFor("Green running state",()->present(scene,"Zegar działa"));
+            Intent announced=spoken.poll(30,TimeUnit.SECONDS);assertNotNull("background clock",announced);
+            assertEquals("Test-B",announced.getStringExtra("voice"));
+            waitFor("Ongoing notification",()->notice(c)!=null && notice(c).actions.length==3);
+            action(c,"Głośniej");waitFor("Volume capped at 100",()->p.getInt("volume",-1)==100);
+            action(c,"Ciszej");waitFor("Volume reflected on screen",()->present(scene,"Głośność odczytu · 90%"));
+            waitFor("Volume reflected in notification",()->notice(c).extras.getCharSequence(Notification.EXTRA_TEXT).toString().contains("90%"));
+            scene.moveToState(Lifecycle.State.CREATED);
+            action(c,"Zatrzymaj");waitFor("Notification removed while app is backgrounded",()->notice(c)==null);
+            scene.moveToState(Lifecycle.State.RESUMED);
+            assertTrue(present(scene,"Zegar zatrzymany"));
+            waitFor("Saved voice after reopening",()->present(scene,"Test-B"));
+            assertEquals(90,p.getInt("volume",-1));
+        } finally {
+            c.stopService(new Intent(c,ClockService.class));
+            c.unregisterReceiver(receiver);
+        }
+    }
+}
