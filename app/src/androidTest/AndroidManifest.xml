@@ -1,0 +1,8 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:label="Testowy syntezator">
+        <service android:name="eu.expresselectro.talkingclock.SampleEngine" android:label="Testowy syntezator" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.TTS_SERVICE"/><category android:name="android.intent.category.DEFAULT"/></intent-filter>
+            <meta-data android:name="android.speech.tts" android:resource="@xml/test_engine"/>
+        </service>
+    </application>
+</manifest>
