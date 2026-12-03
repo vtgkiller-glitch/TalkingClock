@@ -27,15 +27,26 @@ jobs:
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
           fi
       - run: gradle :app:assembleRelease :app:assembleDebug :app:assembleDebugAndroidTest
-      - uses: actions/upload-artifact@v4
+      - name: Check out the 1.1 upgrade baseline
+        uses: actions/checkout@v5
         with:
-          name: TalkingClock-release-unsigned
-          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          ref: 3f748ca2e1a176edddfe13c8486e2a036fd39b61
+          path: upgrade-baseline
+          persist-credentials: false
+      - run: gradle -p upgrade-baseline :app:assembleRelease
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - name: Test minimum Android version and upgrade
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 26
+          arch: x86
+          target: google_apis
+          disable-animations: true
+          script: bash ci/test.sh
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -43,3 +54,8 @@ jobs:
           target: google_apis
           disable-animations: true
           script: bash ci/test.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TalkingClock-release-unsigned
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
