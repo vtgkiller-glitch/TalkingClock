@@ -23,6 +23,23 @@ import java.util.function.BooleanSupplier;
 @androidx.test.filters.SdkSuppress(minSdkVersion=29)
 @RunWith(AndroidJUnit4.class)
 public class ClockTest {
+    @Test public void halfHourAnnouncementsUsePolishHourNames() {
+        java.util.Calendar clock = java.util.Calendar.getInstance();
+        clock.clear();
+        clock.set(2026, java.util.Calendar.DECEMBER, 6, 11, 30);
+        java.util.Locale pl = new java.util.Locale("pl", "PL");
+        int[] hours = {0, 11, 12, 20, 21, 23};
+        String[] names = {"zero", "jedenasta", "dwunasta", "dwudziesta", "dwudziesta pierwsza", "dwudziesta trzecia"};
+        for (int i = 0; i < hours.length; i++) {
+            clock.set(java.util.Calendar.HOUR_OF_DAY, hours[i]);
+            assertEquals("Jest godzina " + names[i] + " trzydzieści", SpeechOutput.timePhrase(clock.getTimeInMillis(), pl));
+        }
+        clock.set(java.util.Calendar.HOUR_OF_DAY, 11);
+        assertEquals("It is 11:30", SpeechOutput.timePhrase(clock.getTimeInMillis(), java.util.Locale.US));
+        clock.set(java.util.Calendar.MINUTE, 31);
+        assertEquals("Jest godzina 11:31", SpeechOutput.timePhrase(clock.getTimeInMillis(), pl));
+    }
+
     private static void waitFor(String what, BooleanSupplier condition) {
         long end = SystemClock.elapsedRealtime()+45000;
         while (!condition.getAsBoolean()) {

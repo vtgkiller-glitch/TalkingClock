@@ -10,6 +10,7 @@ import android.speech.tts.TextToSpeech;
 import android.speech.tts.Voice;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
@@ -19,6 +20,13 @@ import java.util.Set;
 
 final class SpeechOutput {
     private static final Locale POLISH = new Locale("pl", "PL");
+    private static final String[] POLISH_HOURS = {
+        "zero", "pierwsza", "druga", "trzecia", "czwarta", "piąta",
+        "szósta", "siódma", "ósma", "dziewiąta", "dziesiąta", "jedenasta",
+        "dwunasta", "trzynasta", "czternasta", "piętnasta", "szesnasta", "siedemnasta",
+        "osiemnasta", "dziewiętnasta", "dwudziesta", "dwudziesta pierwsza",
+        "dwudziesta druga", "dwudziesta trzecia"
+    };
     private final Context context;
     private final SharedPreferences prefs;
     private final Runnable changed;
@@ -98,11 +106,21 @@ final class SpeechOutput {
         changed.run();
     }
 
+    static String timePhrase(long time, Locale locale) {
+        if ("pl".equals(locale.getLanguage())) {
+            Calendar clock = Calendar.getInstance(locale);
+            clock.setTimeInMillis(time);
+            if (clock.get(Calendar.MINUTE) == 30) {
+                return "Jest godzina " + POLISH_HOURS[clock.get(Calendar.HOUR_OF_DAY)] + " trzydzieści";
+            }
+        }
+        String prefix = "pl".equals(locale.getLanguage()) ? "Jest godzina " : "en".equals(locale.getLanguage()) ? "It is " : "";
+        return prefix + new SimpleDateFormat("HH:mm", locale).format(new Date(time));
+    }
+
     boolean speakTime(long time) {
         if (!ready()) return false;
-        Locale locale = current.getLocale();
-        String prefix = "pl".equals(locale.getLanguage()) ? "Jest godzina " : "en".equals(locale.getLanguage()) ? "It is " : "";
-        String phrase = prefix + new SimpleDateFormat("HH:mm", locale).format(new Date(time));
+        String phrase = timePhrase(time, current.getLocale());
         tts.setSpeechRate(0.5f + prefs.getInt("rate", 50) / 100f);
         Bundle params = new Bundle();
         params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, prefs.getInt("volume", 100) / 100f);
